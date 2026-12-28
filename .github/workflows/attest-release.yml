@@ -1,0 +1,44 @@
+name: Build Provenance Attestation (Public Releases)
+
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag da release para atestar (ex.: v0.11.0-beta)"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  attest:
+    name: Verificar SHA256SUMS e Gerar Build Provenance
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Baixar artefatos da release e validar SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          mkdir -p release-assets
+          gh release download "$TAG_NAME" \
+            --repo "${{ github.repository }}" \
+            --dir release-assets \
+            --clobber
+          cd release-assets
+          sha256sum -c SHA256SUMS.txt
+
+      - name: Gerar GitHub Build Provenance Attestation pública
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release-assets/UpX-Drive-Instalador.exe
+            release-assets/UpX-Drive-Portatil.exe
+            release-assets/SHA256SUMS.txt
